@@ -10,6 +10,12 @@ public enum AlertType
 
     /// <summary>The device went offline (Last Will or a clean "offline").</summary>
     DeviceOffline,
+
+    /// <summary>Flow persists while the pump is off and the shutoff valve is closed.</summary>
+    UnexpectedFlow,
+
+    /// <summary>The pump is on and the valve is open, but the flow sensor reports no flow.</summary>
+    PumpNoFlow,
 }
 
 public enum AlertSeverity

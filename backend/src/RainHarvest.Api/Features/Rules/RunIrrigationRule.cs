@@ -25,6 +25,11 @@ public sealed partial class RunIrrigationRule(
 {
     public async Task HandleAsync(TelemetryReceived e, CancellationToken cancellationToken)
     {
+        if (e.Reading.IsRecovered)
+        {
+            return; // delayed telemetry is historical data, not a current irrigation trigger
+        }
+
         var deviceId = e.Reading.DeviceId;
         var now = timeProvider.GetUtcNow();
         var settings = await settingsService.GetEffectiveAsync(deviceId, cancellationToken);

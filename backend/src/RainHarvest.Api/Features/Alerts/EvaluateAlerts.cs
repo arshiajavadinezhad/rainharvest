@@ -9,11 +9,20 @@ using RainHarvest.Api.Infrastructure.Persistence;
 namespace RainHarvest.Api.Features.Alerts;
 
 /// <summary>Turns readings and connection changes into alerts.</summary>
-public sealed class EvaluateAlerts(AppDbContext db, DeviceSettingsService settingsService, AlertService alerts)
+public sealed class EvaluateAlerts(
+    AppDbContext db,
+    DeviceSettingsService settingsService,
+    AlertService alerts,
+    FlowAnomalyDetector flowAnomalyDetector)
     : IDomainEventHandler<TelemetryReceived>, IDomainEventHandler<DeviceStatusChanged>
 {
     public async Task HandleAsync(TelemetryReceived e, CancellationToken cancellationToken)
     {
+        if (e.Reading.IsRecovered)
+        {
+            return; // delayed historical samples must not create or clear live alerts
+        }
+
         var deviceId = e.Reading.DeviceId;
         var settings = await settingsService.GetEffectiveAsync(deviceId, cancellationToken);
         var open = (await db.Alerts
@@ -33,6 +42,8 @@ public sealed class EvaluateAlerts(AppDbContext db, DeviceSettingsService settin
                 await alerts.ResolveAsync(deviceId, change.Type, cancellationToken);
             }
         }
+
+        await flowAnomalyDetector.EvaluateAsync(e.Reading, cancellationToken);
     }
 
     public Task HandleAsync(DeviceStatusChanged e, CancellationToken cancellationToken) =>
