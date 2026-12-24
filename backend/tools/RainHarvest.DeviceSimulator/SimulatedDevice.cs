@@ -21,6 +21,7 @@ public sealed class SimulatedDevice(string deviceId, SimulatorOptions options, S
 
     private readonly DeviceModel _model = new(new Random(seed), scenario);
     private readonly DeviceController _controller = new();
+    private readonly OfflineTelemetryBuffer _offlineBuffer = new();
     private readonly Lock _gate = new();
     private readonly Stopwatch _clock = Stopwatch.StartNew();
 
@@ -57,11 +58,24 @@ public sealed class SimulatedDevice(string deviceId, SimulatorOptions options, S
                 await MaybeDropConnectionAsync();
                 if (await EnsureConnectedAsync(stoppingToken))
                 {
-                    await PublishAsync(MqttTopics.Telemetry, JsonSerializer.SerializeToUtf8Bytes(sample, MqttJson.Options), retain: false, stoppingToken);
-                    await PublishStatesAsync(changes, stoppingToken);
-                    Log($"telemetry level={sample.LevelPct}% soil={sample.SoilPct}% ph={sample.Ph} " +
-                        $"turbidity={sample.TurbidityNtu} rain={(sample.Raining ? "yes" : "no")} " +
-                        $"pump={(_controller.PumpOn ? "on" : "off")} flow={sample.FlowTotalL}L");
+                    try
+                    {
+                        await FlushBufferedTelemetryAsync(stoppingToken);
+                        await PublishTelemetryAsync(sample, replayed: false, stoppingToken);
+                        await PublishStatesAsync(changes, stoppingToken);
+                        Log($"telemetry level={sample.LevelPct}% soil={sample.SoilPct}% ph={sample.Ph} " +
+                            $"turbidity={sample.TurbidityNtu} rain={(sample.Raining ? "yes" : "no")} " +
+                            $"pump={(_controller.PumpOn ? "on" : "off")} flow={sample.FlowTotalL}L");
+                    }
+                    catch (Exception ex) when (ex is not OperationCanceledException)
+                    {
+                        QueueOfflineSample(sample);
+                        Log($"publish interrupted; buffered sample {sample.MessageId}: {ex.Message}");
+                    }
+                }
+                else
+                {
+                    QueueOfflineSample(sample);
                 }
             }
             while (await timer.WaitForNextTickAsync(stoppingToken));
@@ -145,6 +159,35 @@ public sealed class SimulatedDevice(string deviceId, SimulatorOptions options, S
             return false;
         }
     }
+
+    private async Task FlushBufferedTelemetryAsync(CancellationToken cancellationToken)
+    {
+        while (_offlineBuffer.TryPeek(out var buffered))
+        {
+            await PublishTelemetryAsync(buffered, replayed: true, cancellationToken);
+            _offlineBuffer.Acknowledge();
+            Log($"recovered buffered sample {buffered.MessageId}; {_offlineBuffer.Count} remain");
+        }
+    }
+
+    private void QueueOfflineSample(TelemetryPayload sample)
+    {
+        if (_offlineBuffer.TryEnqueue(sample))
+        {
+            Log($"buffered sample {sample.MessageId}; {_offlineBuffer.Count} queued");
+        }
+        else
+        {
+            Log($"offline telemetry buffer is full; newest sample {sample.MessageId} was dropped");
+        }
+    }
+
+    private Task PublishTelemetryAsync(TelemetryPayload sample, bool replayed, CancellationToken cancellationToken) =>
+        PublishAsync(
+            MqttTopics.Telemetry,
+            JsonSerializer.SerializeToUtf8Bytes(sample with { Replayed = replayed }, MqttJson.Options),
+            retain: false,
+            cancellationToken);
 
     private async Task OnMessageAsync(MqttApplicationMessage message, CancellationToken cancellationToken)
     {
