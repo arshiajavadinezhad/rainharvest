@@ -43,7 +43,12 @@ public sealed class DeviceModel(Random random, Scenario scenario)
         }
 
         // Watering: the pump moves water from the tank into the planter.
-        var liters = PumpFlowLpm * pumpMinutes;
+        var liters = scenario.NoFlowWhilePumpOn ? 0 : PumpFlowLpm * pumpMinutes;
+        if (scenario.FlowWhilePumpOff)
+        {
+            liters += 1.2 * Math.Max(0, minutes - pumpMinutes);
+        }
+
         _levelPct -= liters / TankLiters * 100;
         _soilPct += 3.0 * pumpMinutes;
         _flowTotalL += liters;
@@ -65,11 +70,16 @@ public sealed class DeviceModel(Random random, Scenario scenario)
             Ph: Round(Math.Clamp(scenario.PhBase + 0.15 * Math.Sin(hours / 6) + Noise(0.04), 0, 14), 2),
             Raining: Raining,
             SoilPct: Round(Math.Clamp(_soilPct + Noise(0.5), 0, 100), 1),
-            FlowLpm: pumpOn ? Round(PumpFlowLpm + Noise(0.1), 2) : 0,
+            FlowLpm: scenario.NoFlowWhilePumpOn && pumpOn
+                ? 0
+                : scenario.FlowWhilePumpOff && !pumpOn
+                    ? 1.2
+                    : pumpOn ? Round(PumpFlowLpm + Noise(0.1), 2) : 0,
             FlowTotalL: Round(_flowTotalL, 2),
             Rssi: (int)Math.Round(-60 + Noise(3)),
             Ts: wallClock.ToUnixTimeSeconds(),
-            WaterTempC: Round(18 + 2 * Math.Sin(hours * Math.PI / 12) + Noise(0.1), 2));
+            WaterTempC: Round(18 + 2 * Math.Sin(hours * Math.PI / 12) + Noise(0.1), 2),
+            MessageId: Guid.NewGuid().ToString("N"));
     }
 
     private double Noise(double amplitude) => (random.NextDouble() * 2 - 1) * amplitude;
