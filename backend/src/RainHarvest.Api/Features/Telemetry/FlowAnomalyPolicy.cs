@@ -19,7 +19,6 @@ public static class FlowAnomalyPolicy
     public const double MinimumMeaningfulFlowLpm = 0.5;
     public const int RequiredConsecutiveSamples = 3;
     private static readonly TimeSpan MaximumSampleGap = TimeSpan.FromSeconds(30);
-    private static readonly TimeSpan MaximumStateAge = TimeSpan.FromSeconds(90);
 
     public static FlowAnomaly Evaluate(Device device, IReadOnlyCollection<Reading> samples)
     {
@@ -38,7 +37,7 @@ public static class FlowAnomalyPolicy
         }
 
         var newestAt = recent[^1].ReceivedAt;
-        if (newestAt < stateAt || newestAt - stateAt > MaximumStateAge || recent.Any(r => r.ReceivedAt < stateAt))
+        if (newestAt < stateAt || recent.Any(r => r.ReceivedAt < stateAt))
         {
             return FlowAnomaly.InsufficientData;
         }
