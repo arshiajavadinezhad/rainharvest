@@ -13,7 +13,7 @@ namespace RainHarvest.Api.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(AppDbContext))]
     [Migration("20261224213000_OfflineRecoveryAndFlowAnomalies")]
-    partial class OfflineRecoveryAndFlowAnomalies : Migration
+    public partial class OfflineRecoveryAndFlowAnomalies : Migration
     {
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
         {
