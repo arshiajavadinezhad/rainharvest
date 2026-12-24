@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - codex/rainharvest-validation-2026-12-24
+  workflow_dispatch:
 
 permissions:
   contents: read
