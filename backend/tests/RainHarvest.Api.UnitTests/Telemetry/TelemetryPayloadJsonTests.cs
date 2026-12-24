@@ -32,6 +32,20 @@ public sealed class TelemetryPayloadJsonTests
 
         Assert.Null(payload.Ts);
         Assert.Null(payload.WaterTempC);
+        Assert.Null(payload.MessageId);
+        Assert.False(payload.Replayed);
+    }
+
+    [Fact]
+    public void Parses_recovery_identity_and_replay_marker()
+    {
+        const string json =
+            """{"levelPct":1,"levelCm":1,"turbidityNtu":1,"ph":7,"raining":false,"soilPct":1,"flowLpm":0,"flowTotalL":0,"rssi":-50,"messageId":"node1-000042","replayed":true}""";
+
+        var payload = JsonSerializer.Deserialize<TelemetryPayload>(json, MqttJson.Options)!;
+
+        Assert.Equal("node1-000042", payload.MessageId);
+        Assert.True(payload.Replayed);
     }
 
     [Fact]

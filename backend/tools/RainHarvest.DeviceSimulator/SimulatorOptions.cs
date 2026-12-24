@@ -37,7 +37,7 @@ public sealed record SimulatorOptions
           --devices <a,b,...>    Device ids             (default: node1)
           --interval <seconds>   Telemetry interval     (default: 10)
           --speed <factor>       Simulated time speed   (default: 1)
-          --scenario <name>      normal | rain | drought | bad-water | flaky (default: normal)
+          --scenario <name>      normal | rain | drought | bad-water | flaky | leak | blocked-pipe (default: normal)
           --seed <int>           Random seed for repeatable runs
           --help                 Show this help
         """;

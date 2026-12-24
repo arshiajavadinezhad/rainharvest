@@ -13,6 +13,16 @@ public sealed class TelemetryValidatorTests
     public void Accepts_a_realistic_reading() => Assert.Empty(TelemetryValidator.Validate(Valid));
 
     [Fact]
+    public void Rejects_replayed_telemetry_without_a_message_id() =>
+        Assert.Contains("Replayed telemetry requires a MessageId",
+            TelemetryValidator.Validate(Valid with { Replayed = true }));
+
+    [Fact]
+    public void Rejects_overlong_message_ids() =>
+        Assert.Contains("MessageId must contain 1–96 printable characters",
+            TelemetryValidator.Validate(Valid with { MessageId = new string('x', 97) }));
+
+    [Fact]
     public void Accepts_missing_optional_temperature() =>
         Assert.Empty(TelemetryValidator.Validate(Valid with { WaterTempC = null }));
 
