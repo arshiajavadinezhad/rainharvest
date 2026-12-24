@@ -1,0 +1,118 @@
+name: RainHarvest feature validation
+
+on:
+  push:
+    branches:
+      - feat/offline-recovery-flow-anomaly
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    name: Frontend lint and production build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install locked dependencies
+        working-directory: frontend
+        run: npm ci
+      - name: Run ESLint
+        working-directory: frontend
+        run: npm run lint
+      - name: Build production frontend
+        working-directory: frontend
+        run: npm run build
+
+  backend:
+    name: Backend unit and integration tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Run backend tests (integration tests use Testcontainers and Docker)
+        run: dotnet test backend/RainHarvest.slnx --configuration Release --logger "console;verbosity=normal"
+
+  runtime-smoke:
+    name: Build and run the full simulated system
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Validate Docker Compose configuration
+        run: docker compose --profile full config --quiet
+      - name: Build and start all five services
+        run: docker compose --profile full up -d --build
+      - name: Wait for API health and verify web panel
+        shell: bash
+        run: |
+          set -euo pipefail
+          ready=0
+          for i in $(seq 1 60); do
+            if curl --fail --silent http://localhost:5255/health >/tmp/rainharvest-health.json; then
+              ready=1
+              break
+            fi
+            sleep 3
+          done
+          if [ "$ready" -ne 1 ]; then
+            docker compose --profile full ps
+            docker compose --profile full logs --no-color api db mosquitto
+            exit 1
+          fi
+          cat /tmp/rainharvest-health.json
+          python3 -c 'import json; d=json.load(open("/tmp/rainharvest-health.json")); assert d["status"] == "Healthy", d'
+          curl --fail --silent --show-error http://localhost:8080/ >/dev/null
+      - name: Verify login, simulated devices, and stored sensor readings
+        shell: bash
+        run: |
+          set -euo pipefail
+          token="$(curl --fail --silent --show-error \
+            -H 'Content-Type: application/x-www-form-urlencoded' \
+            --data 'grant_type=password&username=admin&password=admin-dev-password' \
+            http://localhost:5255/api/v1/auth/token | python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])')"
+          devices="$(curl --fail --silent --show-error \
+            -H "Authorization: Bearer $token" \
+            http://localhost:5255/api/v1/devices)"
+          python3 -c 'import json,sys; ids={d["id"] for d in json.loads(sys.argv[1])}; assert {"node1","node2"} <= ids, ids' "$devices"
+          for id in node1 node2; do
+            found=0
+            for i in $(seq 1 30); do
+              if curl --fail --silent --show-error \
+                -H "Authorization: Bearer $token" \
+                "http://localhost:5255/api/v1/devices/$id/readings/latest" >/tmp/rainharvest-"$id"-latest.json; then
+                found=1
+                break
+              fi
+              sleep 2
+            done
+            if [ "$found" -ne 1 ]; then
+              echo "No stored telemetry appeared for $id"
+              docker compose --profile full logs --no-color simulator api
+              exit 1
+            fi
+            echo "Latest reading for $id:"
+            cat /tmp/rainharvest-"$id"-latest.json
+          done
+      - name: Show service status and simulator activity
+        if: always()
+        run: |
+          docker compose --profile full ps
+          docker compose --profile full logs --no-color --tail=80 simulator api || true
+      - name: Stop the test stack
+        if: always()
+        run: docker compose --profile full down -v
