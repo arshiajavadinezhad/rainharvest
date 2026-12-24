@@ -338,7 +338,7 @@ export default function ManualIrrigation({
               </DialogTitle>
 
               <DialogDescription>
-                Send an irrigation command to {device.name}
+                Send an irrigation command to {device.name}{" "}
                 for {seconds} seconds.
               </DialogDescription>
             </DialogHeader>

@@ -1,5 +1,7 @@
-import { useState, useEffect } from "react"
+import { useState, useEffect, useCallback } from "react"
 import type { ReactNode } from "react"
+
+import { useQueryClient } from "@tanstack/react-query"
 
 import { AuthContext } from "@/providers/auth-context"
 import { authApi } from "@/api/auth.api"
@@ -17,6 +19,8 @@ interface AuthProviderProps {
 export function AuthProvider({
   children,
 }: AuthProviderProps) {
+  const queryClient = useQueryClient()
+
   const [user, setUser] = useState<CurrentUser | null>(null)
 
   const [token, setToken] = useState<string | null>(
@@ -25,11 +29,13 @@ export function AuthProvider({
 
   const [isLoading, setIsLoading] = useState(true)
 
-  function logout() {
+  const logout = useCallback(() => {
     sessionStorage.removeItem(TOKEN_KEY)
+    // Cached responses belong to this user; the next one must not see them.
+    queryClient.clear()
     setToken(null)
     setUser(null)
-  }
+  }, [queryClient])
 
   useEffect(() => {
     let active = true
@@ -71,7 +77,7 @@ export function AuthProvider({
         logout
       )
     }
-  }, [])
+  }, [logout])
 
   async function login(credentials: LoginRequest) {
     const response = await authApi.login(credentials)
