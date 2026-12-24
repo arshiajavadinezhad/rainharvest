@@ -69,7 +69,9 @@ Every 10 seconds. JSON field names are **camelCase**. Unknown fields are ignored
 
 ```json
 {
+  "messageId": "node3-00000042",
   "ts": 1763800000,
+  "replayed": false,
   "levelPct": 64.2,
   "levelCm": 38.5,
   "turbidityNtu": 12.0,
@@ -96,10 +98,14 @@ Every 10 seconds. JSON field names are **camelCase**. Unknown fields are ignored
 | `rssi` | integer | yes | −127–0 | Wi-Fi signal, dBm |
 | `ts` | integer | no | | Device clock, Unix seconds. Ignored if NTP is not synced (before 2024) |
 | `waterTempC` | number | no | −20–80 | DS18B20 water temperature, °C |
+| `messageId` | string | no* | 1–96 printable characters | Stable sample ID; reuse unchanged on retries and replay |
+| `replayed` | bool | no | | True when sending a sample buffered during an outage |
 
 **Validation:** If a required field is missing, `null` or of the wrong type, or if any value is out of range, the backend drops **the whole message** and logs it. An out-of-range value means a wiring, calibration or firmware bug; storing it would corrupt averages and rules.
 
-**Time:** The backend uses the server's receive time as the source of truth. `ts` is stored for information only.
+**Time:** `received_at` remains the server receive time and TimescaleDB partition key. The original ESP32 measurement time is stored in `device_ts` when its clock is synchronized. Replayed readings are marked `is_recovered = true`; they stay available as history but do not trigger current irrigation or flow-anomaly rules.
+
+**Offline recovery:** Devices that support a persistent queue should assign each sample a stable `messageId`, save the sample and original `ts` to flash, and resend it with `replayed: true` after reconnecting. Use QoS 1 and remove a queued sample only after its matching publish acknowledgement. The backend stores a receipt unique to `(deviceId, messageId)`; repeated delivery is ignored. Older firmware may omit these two fields and remains compatible, but does not receive replay-level de-duplication.
 
 ## `status`
 

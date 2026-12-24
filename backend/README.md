@@ -164,7 +164,9 @@ docker compose up -d simulator
 | `rain` | Constant rain, no irrigation |
 | `drought` | The soil dries quickly → the backend irrigates automatically (`CommandUpdated`, `ActuatorStateChanged`) |
 | `bad-water` | pH ~5.2, turbidity ~60 → `WaterQualityBad` alert, irrigation is blocked |
-| `flaky` | The device disconnects every ~45 s → a `DeviceOffline` alert opens and closes when it comes back |
+| `flaky` | The device disconnects every ~45 s → `DeviceOffline` opens/closes; buffered readings replay after reconnect |
+| `leak` | Flow stays above zero while pump is off and valve closed → `UnexpectedFlow` alert |
+| `blocked-pipe` | Drought triggers irrigation but flow stays near zero → `PumpNoFlow` alert |
 
 ### Common commands
 

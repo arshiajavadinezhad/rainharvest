@@ -51,6 +51,24 @@ public sealed class TelemetryIngestTests(ApiFixture fixture) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Replayed_sample_with_the_same_message_id_is_stored_only_once()
+    {
+        var deviceId = NewDeviceId();
+        var sent = SampleTelemetry(levelPct: 64.2) with { MessageId = Guid.NewGuid().ToString("N") };
+
+        await _device.PublishTelemetryAsync(deviceId, sent);
+        await EventuallyAsync(() => TryGetAsync<ReadingDto>($"/api/v1/devices/{deviceId}/readings/latest"));
+
+        await _device.PublishTelemetryAsync(deviceId, sent with { Replayed = true, LevelPct = 12 });
+        await Task.Delay(TimeSpan.FromMilliseconds(500));
+
+        var page = await _http.GetFromJsonAsync<GetReadings.Response>($"/api/v1/devices/{deviceId}/readings", Json);
+        var reading = Assert.Single(page!.Items);
+        Assert.Equal(64.2, reading.LevelPct);
+        Assert.False(reading.IsRecovered);
+    }
+
+    [Fact]
     public async Task Bad_messages_are_dropped_and_the_pipeline_keeps_working()
     {
         var deviceId = NewDeviceId();

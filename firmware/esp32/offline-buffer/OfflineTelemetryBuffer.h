@@ -43,6 +43,10 @@ class OfflineTelemetryBuffer {
         _preferences.putULong64("offset", 0);
       }
       file.close();
+    } else if (!compacting) {
+      // The queue may have been deleted just before power loss at end-of-queue.
+      _readOffset = 0;
+      _preferences.putULong64("offset", 0);
     }
 
     _ready = true;
@@ -198,8 +202,10 @@ class OfflineTelemetryBuffer {
       return;
     }
 
+    // Keep the marker and backup until the reset is durable. If Preferences
+    // cannot persist the new offset, boot recovery will reset it to zero.
+    if (_preferences.putULong64("offset", 0) == 0) return;
     _readOffset = 0;
-    _preferences.putULong64("offset", 0);
     LittleFS.remove(kBackupPath);
     _preferences.putBool("compacting", false);
   }

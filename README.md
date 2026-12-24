@@ -148,7 +148,7 @@ void connectMqtt() {
 Copy [.env.example](.env.example) to `.env` (next to `docker-compose.yml`) to change ports, credentials or the simulator scenario. For example:
 
 ```bash
-SIM_SCENARIO=drought   # normal | rain | drought | bad-water | flaky
+SIM_SCENARIO=drought   # normal | rain | drought | bad-water | flaky | leak | blocked-pipe
 WEB_PORT=8081
 ```
 
