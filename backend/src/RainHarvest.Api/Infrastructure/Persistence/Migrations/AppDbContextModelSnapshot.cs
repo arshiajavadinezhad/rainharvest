@@ -292,6 +292,10 @@ namespace RainHarvest.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("double precision")
                         .HasColumnName("flow_total_l");
 
+                    b.Property<bool>("IsRecovered")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_recovered");
+
                     b.Property<double>("LevelCm")
                         .HasColumnType("double precision")
                         .HasColumnName("level_cm");

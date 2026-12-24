@@ -34,4 +34,7 @@ public sealed class Reading
     public double FlowTotalL { get; init; }
 
     public int Rssi { get; init; }
+
+    /// <summary>True when stored after an offline device replay.</summary>
+    public bool IsRecovered { get; init; }
 }

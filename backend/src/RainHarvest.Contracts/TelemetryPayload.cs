@@ -15,6 +15,8 @@ namespace RainHarvest.Contracts;
 /// <param name="Rssi">Wi-Fi signal, dBm.</param>
 /// <param name="Ts">Device clock, Unix seconds. Optional; ignored if the clock is not synced.</param>
 /// <param name="WaterTempC">DS18B20 water temperature, °C. Optional sensor.</param>
+/// <param name="MessageId">Stable per-sample ID, reused unchanged when an offline sample is replayed.</param>
+/// <param name="Replayed">True when a sample was buffered during an outage and recovered after reconnect.</param>
 public sealed record TelemetryPayload(
     double LevelPct,
     double LevelCm,
@@ -26,4 +28,6 @@ public sealed record TelemetryPayload(
     double FlowTotalL,
     int Rssi,
     long? Ts = null,
-    double? WaterTempC = null);
+    double? WaterTempC = null,
+    string? MessageId = null,
+    bool Replayed = false);

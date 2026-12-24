@@ -61,22 +61,36 @@ public sealed partial class IngestTelemetry(
 
         await tracker.MarkSeenAsync(deviceId, receivedAt, cancellationToken);
 
-        // The key is (device_id, received_at); a second row with the exact same
-        // timestamp is a duplicate and is skipped rather than failing the handler.
-        var inserted = await db.Database.ExecuteSqlAsync(
-            $"""
-            INSERT INTO readings (device_id, received_at, device_ts, level_pct, level_cm, turbidity_ntu, ph,
-                                  water_temp_c, raining, soil_pct, flow_lpm, flow_total_l, rssi)
-            VALUES ({deviceId}, {receivedAt}, {deviceTs}, {payload.LevelPct}, {payload.LevelCm},
-                    {payload.TurbidityNtu}, {payload.Ph}, {payload.WaterTempC}, {payload.Raining},
-                    {payload.SoilPct}, {payload.FlowLpm}, {payload.FlowTotalL}, {payload.Rssi})
-            ON CONFLICT DO NOTHING
-            """,
-            cancellationToken);
-
-        if (inserted == 0)
+        // The device keeps MessageId with the sample and reuses it on every retry.
+        // Receipt + reading are committed together; a crash cannot reserve an ID without its sample.
+        // Older firmware without MessageId remains compatible but has no replay-level de-duplication.
+        if (payload.MessageId is { } messageId)
         {
-            return; // duplicate; rules already ran for it
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+            var receiptInserted = await db.Database.ExecuteSqlInterpolatedAsync(
+                $"""
+                INSERT INTO telemetry_receipts (device_id, message_id, recorded_at)
+                VALUES ({deviceId}, {messageId}, {receivedAt})
+                ON CONFLICT (device_id, message_id) DO NOTHING
+                """,
+                cancellationToken);
+
+            if (receiptInserted == 0)
+            {
+                return;
+            }
+
+            var inserted = await InsertReadingAsync(deviceId, receivedAt, deviceTs, payload, cancellationToken);
+            if (inserted == 0)
+            {
+                return; // roll back the receipt too
+            }
+
+            await transaction.CommitAsync(cancellationToken);
+        }
+        else if (await InsertReadingAsync(deviceId, receivedAt, deviceTs, payload, cancellationToken) == 0)
+        {
+            return;
         }
 
         var reading = new Reading
@@ -94,9 +108,27 @@ public sealed partial class IngestTelemetry(
             FlowLpm = payload.FlowLpm,
             FlowTotalL = payload.FlowTotalL,
             Rssi = payload.Rssi,
+            IsRecovered = payload.Replayed,
         };
         await events.PublishAsync(new TelemetryReceived(reading), cancellationToken);
     }
+
+    private Task<int> InsertReadingAsync(
+        string deviceId,
+        DateTimeOffset receivedAt,
+        DateTimeOffset? deviceTs,
+        TelemetryPayload payload,
+        CancellationToken cancellationToken) =>
+        db.Database.ExecuteSqlInterpolatedAsync(
+            $"""
+            INSERT INTO readings (device_id, received_at, device_ts, level_pct, level_cm, turbidity_ntu, ph,
+                                  water_temp_c, raining, soil_pct, flow_lpm, flow_total_l, rssi, is_recovered)
+            VALUES ({deviceId}, {receivedAt}, {deviceTs}, {payload.LevelPct}, {payload.LevelCm},
+                    {payload.TurbidityNtu}, {payload.Ph}, {payload.WaterTempC}, {payload.Raining},
+                    {payload.SoilPct}, {payload.FlowLpm}, {payload.FlowTotalL}, {payload.Rssi}, {payload.Replayed})
+            ON CONFLICT DO NOTHING
+            """,
+            cancellationToken);
 
     private static DateTimeOffset? ToDeviceTime(long? unixSeconds, DateTimeOffset receivedAt)
     {

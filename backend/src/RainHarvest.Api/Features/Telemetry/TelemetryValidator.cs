@@ -21,6 +21,17 @@ public static class TelemetryValidator
         Check(errors, nameof(p.FlowTotalL), p.FlowTotalL, 0, 1_000_000);
         Check(errors, nameof(p.Rssi), p.Rssi, -127, 0);
 
+        if (p.MessageId is { } messageId &&
+            (string.IsNullOrWhiteSpace(messageId) || messageId.Length > 96 || messageId.Any(char.IsControl)))
+        {
+            errors.Add("MessageId must contain 1–96 printable characters");
+        }
+
+        if (p.Replayed && string.IsNullOrWhiteSpace(p.MessageId))
+        {
+            errors.Add("Replayed telemetry requires a MessageId");
+        }
+
         if (p.WaterTempC is { } temp)
         {
             Check(errors, nameof(p.WaterTempC), temp, -20, 80);
