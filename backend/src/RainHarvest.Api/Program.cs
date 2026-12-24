@@ -33,6 +33,7 @@ builder.Services.AddOpenApi(o =>
 
 builder.Services.AddPersistence(builder.Configuration);
 builder.Services.AddJwtAuth(builder.Configuration);
+builder.Services.AddTokenRateLimit(builder.Configuration);
 builder.Services.AddMqtt(builder.Configuration, typeof(Program).Assembly);
 builder.Services.AddEndpoints(typeof(Program).Assembly);
 builder.Services.AddFeatureServices();
@@ -60,19 +61,23 @@ var app = builder.Build();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseCors();
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 
-if (app.Environment.IsDevelopment())
+// On in Development; elsewhere only when OpenApi:Enabled is set.
+if (app.Configuration.GetValue("OpenApi:Enabled", app.Environment.IsDevelopment()))
 {
+    // The page is public, so the seed credentials may only be prefilled locally.
+    var prefill = app.Environment.IsDevelopment();
     app.MapOpenApi().AllowAnonymous();
-    // OAuth2 password flow preselected and prefilled with the seed admin, so
-    // "Authorize" logs in without copy-pasting tokens. Development only.
+    // OAuth2 password flow preselected; in Development also prefilled with the
+    // seed admin, so "Authorize" logs in without copy-pasting tokens.
     app.MapScalarApiReference(o => o
             .AddPreferredSecuritySchemes([SecuritySchemeTransformer.OAuth2Scheme])
             .AddPasswordFlow(SecuritySchemeTransformer.OAuth2Scheme, flow => flow
-                .WithUsername(app.Configuration["Seed:AdminUsername"] ?? "")
-                .WithPassword(app.Configuration["Seed:AdminPassword"] ?? ""))
+                .WithUsername(prefill ? app.Configuration["Seed:AdminUsername"] ?? "" : "")
+                .WithPassword(prefill ? app.Configuration["Seed:AdminPassword"] ?? "" : ""))
             .EnablePersistentAuthentication())
         .AllowAnonymous();
 }

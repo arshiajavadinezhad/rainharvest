@@ -1,5 +1,6 @@
 using System.Buffers;
 using System.Diagnostics;
+using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Text.Json;
 using MQTTnet;
@@ -106,7 +107,16 @@ public sealed class SimulatedDevice(string deviceId, SimulatorOptions options, S
 
         if (options.UseTls)
         {
-            builder.WithTlsOptions(tls => tls.UseTls());
+            builder.WithTlsOptions(tls =>
+            {
+                tls.UseTls();
+                if (options.CaFile is not null)
+                {
+                    // Our own CA publishes no revocation list. The host name is still checked.
+                    tls.WithTrustChain([X509CertificateLoader.LoadCertificateFromFile(options.CaFile)])
+                        .WithRevocationMode(X509RevocationMode.NoCheck);
+                }
+            });
         }
 
         try

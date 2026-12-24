@@ -8,7 +8,7 @@
 
 | Setting | Value |
 |---|---|
-| Broker | Development: local Mosquitto `localhost:1883` (no TLS). Demo: HiveMQ Cloud `:8883` (TLS) |
+| Broker | Development: local Mosquitto `localhost:1883` (no TLS). Production: Mosquitto on the VPS, `<domain>:8883` (TLS, see [below](#production-connection-tls)) |
 | Credentials | Username and password required; anonymous connections are disabled |
 | Client ID | Unique per device, suggested: `esp32-<deviceId>`. A second client connecting with the same ID kicks the first one off |
 | Keep-alive | 15 s recommended |
@@ -16,6 +16,33 @@
 | **Last Will** | Topic `rainwater/<deviceId>/status`, payload `offline`, **retain = true**, QoS 1 |
 
 Right after connecting, the device must publish `online` to `rainwater/<deviceId>/status` (retain = true, QoS 1).
+
+### Production connection (TLS)
+
+- Host: the server's domain, port `8883`, username `device`. The password is `MQTT_DEVICE_PASSWORD` in the server's `.env`.
+- The broker's certificate is signed by our own CA. Embed `docker/mosquitto/certs/ca.crt` in the firmware; do not use `setInsecure()`, which accepts any server.
+- Connect with exactly the name the certificate was created for.
+- The device clock must be set (NTP) before connecting, otherwise the certificate's dates cannot be checked.
+- The account may publish only `telemetry`, `status` and `state`, and subscribe only to `cmd` and `config`.
+
+```cpp
+#include <WiFiClientSecure.h>
+
+const char* CA_CERT = R"(-----BEGIN CERTIFICATE-----
+...contents of ca.crt...
+-----END CERTIFICATE-----
+)";
+
+WiFiClientSecure net;
+PubSubClient mqtt(net);
+
+void setupTls() {
+  configTime(0, 0, "pool.ntp.org");
+  while (time(nullptr) < 1700000000) delay(200);  // wait for NTP
+  net.setCACert(CA_CERT);
+  mqtt.setServer("panel.example.com", 8883);
+}
+```
 
 ## Device identity
 

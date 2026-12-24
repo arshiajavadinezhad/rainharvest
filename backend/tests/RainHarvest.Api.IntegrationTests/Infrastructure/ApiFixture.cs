@@ -59,6 +59,7 @@ public sealed class ApiFixture : IAsyncLifetime
             ["Mqtt:Username"] = "",
             ["Mqtt:Password"] = "",
             ["Jwt:SigningKey"] = "integration-test-signing-key-0123456789abcdef",
+            ["RateLimit:TokenPerMinute"] = "100000", // every test logs in from the same address
             ["Seed:AdminUsername"] = AdminUsername,
             ["Seed:AdminPassword"] = AdminPassword,
             ["Cors:AllowedOrigins:0"] = PanelOrigin,

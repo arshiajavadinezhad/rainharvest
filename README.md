@@ -8,6 +8,7 @@ Smart rainwater harvesting and irrigation management system. ESP32 devices send 
 | [`frontend/`](frontend/) | React + Vite web panel. See [frontend/README.md](frontend/README.md) |
 | [`docker/`](docker/) | Configuration for the infrastructure containers (Mosquitto) |
 | [`docker-compose.yml`](docker-compose.yml) | Runs the whole project |
+| [DEPLOY.md](DEPLOY.md) | Running it in production on a VPS |
 | [architecture.md](architecture.md) | System architecture (hardware, layers, control logic) |
 | [requirements.md](requirements.md) | Electronics and software list |
 
