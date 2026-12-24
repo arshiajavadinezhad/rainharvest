@@ -2,6 +2,8 @@ export type AlertType =
   | "WaterQualityBad"
   | "TankLow"
   | "DeviceOffline"
+  | "UnexpectedFlow"
+  | "PumpNoFlow"
 
 export type AlertSeverity =
   | "Warning"

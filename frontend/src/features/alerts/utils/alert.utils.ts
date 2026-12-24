@@ -10,6 +10,8 @@ export const ALERT_TYPE_LABELS: Record<
   WaterQualityBad: "Water Quality Warning",
   TankLow: "Low Tank Level",
   DeviceOffline: "Device Offline",
+  UnexpectedFlow: "Unexpected Water Flow",
+  PumpNoFlow: "Pump Running Without Flow",
 }
 
 export function getAlertTitle(

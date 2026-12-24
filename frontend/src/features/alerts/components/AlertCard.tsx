@@ -7,6 +7,9 @@ import {
   CheckCheck,
   LoaderCircle,
   ExternalLink,
+  Waves,
+  Gauge,
+  type LucideIcon,
 } from "lucide-react"
 
 import { Link } from "react-router-dom"
@@ -36,10 +39,12 @@ interface AlertCardProps {
   deviceName?: string
 }
 
-const alertIcons = {
+const alertIcons: Record<AlertType, LucideIcon> = {
   WaterQualityBad: FlaskConical,
   TankLow: Droplets,
   DeviceOffline: WifiOff,
+  UnexpectedFlow: Waves,
+  PumpNoFlow: Gauge,
 }
 
 export default function AlertCard({
@@ -50,7 +55,7 @@ export default function AlertCard({
     useAcknowledgeAlert()
 
   const Icon =
-    alertIcons[alert.type as AlertType] ??
+    alertIcons[alert.type] ??
     CircleAlert
 
   const isCritical =

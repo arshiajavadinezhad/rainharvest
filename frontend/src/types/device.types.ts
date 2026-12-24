@@ -28,6 +28,7 @@ export interface Reading {
   flowLpm: number | string
   flowTotalL: number | string
   rssi: number | string
+  isRecovered: boolean
 }
 
 export interface DeviceDetail {

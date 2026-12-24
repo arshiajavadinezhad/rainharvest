@@ -242,12 +242,19 @@ export default function DeviceDetailPage() {
               </div>
 
               {reading && (
-                <p className="text-xs text-slate-500">
-                  Last reading:{" "}
-                  {new Date(
-                    reading.receivedAt
-                  ).toLocaleString()}
-                </p>
+                <div className="space-y-1 text-right">
+                  <p className="text-xs text-slate-500">
+                    Last reading:{" "}
+                    {new Date(
+                      reading.receivedAt
+                    ).toLocaleString()}
+                  </p>
+                  {reading.isRecovered && (
+                    <p className="text-xs font-medium text-amber-700">
+                      Recovered from the device's offline buffer
+                    </p>
+                  )}
+                </div>
               )}
             </div>
 
