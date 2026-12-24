@@ -8,6 +8,10 @@ public sealed record SimulatorOptions
     public string Host { get; init; } = "localhost";
     public int Port { get; init; } = 1883;
     public bool UseTls { get; init; }
+
+    /// <summary>PEM file of the CA that signed the broker certificate; null = system trust store.</summary>
+    public string? CaFile { get; init; }
+
     public string? Username { get; init; } = "simulator";
     public string? Password { get; init; } = "simulator-dev";
     public IReadOnlyList<string> Devices { get; init; } = ["node1"];
@@ -26,7 +30,8 @@ public sealed record SimulatorOptions
         Options:
           --host <host>          Broker host            (default: localhost)
           --port <port>          Broker port            (default: 1883)
-          --tls                  Use TLS (HiveMQ Cloud, port 8883)
+          --tls                  Use TLS (production broker, port 8883)
+          --ca <file>            Trust this CA certificate (PEM); implies --tls
           --user <name>          MQTT username          (default: simulator)
           --password <secret>    MQTT password          (default: simulator-dev)
           --devices <a,b,...>    Device ids             (default: node1)
@@ -52,6 +57,7 @@ public sealed record SimulatorOptions
                 "--host" => options with { Host = Next() },
                 "--port" => options with { Port = int.Parse(Next(), CultureInfo.InvariantCulture) },
                 "--tls" => options with { UseTls = true },
+                "--ca" => options with { CaFile = Next(), UseTls = true },
                 "--user" => options with { Username = Next() },
                 "--password" => options with { Password = Next() },
                 "--devices" => options with

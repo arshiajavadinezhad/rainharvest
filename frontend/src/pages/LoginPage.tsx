@@ -45,6 +45,8 @@ export default function LoginPage() {
       if (axios.isAxiosError<TokenError>(err)) {
         if (err.response?.data?.error === "invalid_grant") {
           setError("Invalid username or password.")
+        } else if (err.response?.status === 429) {
+          setError("Too many attempts. Please wait a minute.")
         } else if (!err.response) {
           setError("Unable to connect to the server.")
         } else {

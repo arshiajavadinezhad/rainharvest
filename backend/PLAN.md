@@ -268,9 +268,9 @@ Rules are written as pure functions: `(reading, settings, last state, now) → d
 - **Backend development:** `docker compose up -d db mosquitto` + running the API from the IDE (for debugging).
 - **Panel development:** `docker compose --profile backend up -d` + `npm run dev` in `frontend/` (hot reload on :5173; the API allows this origin via CORS).
 - **Full demo:** `docker compose --profile full up -d --build` brings everything up; the panel is on http://localhost:8080.
-- Migrations are applied automatically on API startup **only in Development**. In other environments they are applied with `dotnet ef database update` or a migration bundle.
+- Migrations are applied automatically on API startup in Development and in `docker-compose.prod.yml` (`Database:MigrateOnStartup`; a single API instance, so nothing races).
 - The `api` service does not start until the `db` healthcheck passes (`depends_on: condition: service_healthy`).
-- The local Mosquitto runs without TLS (1883). HiveMQ Cloud with TLS (8883). The only difference is the `MqttOptions` setting.
+- The local Mosquitto runs without TLS (1883). In production devices connect with TLS (8883), while the API uses plain 1883 inside the Docker network.
 
 ## 11. Test strategy
 

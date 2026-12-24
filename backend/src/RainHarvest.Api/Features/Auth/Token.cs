@@ -43,6 +43,7 @@ public sealed class Token : IEndpoint
                 return Task.CompletedTask;
             })
             .DisableAntiforgery() // not a cookie-based browser form; no CSRF surface
+            .RequireRateLimiting(TokenRateLimit.Policy)
             .AllowAnonymous();
 
     /// <summary>

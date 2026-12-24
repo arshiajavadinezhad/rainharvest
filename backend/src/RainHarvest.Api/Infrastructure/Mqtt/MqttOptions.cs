@@ -12,7 +12,7 @@ public sealed class MqttOptions
     [Range(1, 65535)]
     public int Port { get; set; } = 1883;
 
-    /// <summary>true for HiveMQ Cloud (port 8883), false for local Mosquitto.</summary>
+    /// <summary>true for a broker with a publicly trusted certificate (port 8883); false for ours, reached inside the Docker network.</summary>
     public bool UseTls { get; set; }
 
     public string? Username { get; set; }

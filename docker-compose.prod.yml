@@ -1,0 +1,107 @@
+# Production stack for a single VPS. See DEPLOY.md.
+# Secrets come from .env (create it with scripts/create-prod-env.sh); compose
+# refuses to start when one is missing.
+#
+# Reachable from the internet: 80/443 (Caddy) and 8883 (MQTT over TLS). Nothing else.
+
+name: rainharvest-prod
+
+x-service: &service
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "3"
+
+services:
+  caddy:
+    <<: *service
+    image: caddy:2-alpine
+    environment:
+      DOMAIN: ${DOMAIN:?set it in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data # certificates; keep it, Let's Encrypt limits re-issuing
+      - caddy-config:/config
+    depends_on: [api, web]
+
+  web:
+    <<: *service
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: /api/v1
+        VITE_SIGNALR_URL: /hubs/live
+    # The image's nginx config resolves "api" at startup.
+    depends_on: [api]
+
+  api:
+    <<: *service
+    build:
+      context: ./backend
+      dockerfile: src/RainHarvest.Api/Dockerfile
+    depends_on:
+      db: { condition: service_healthy }
+      mosquitto: { condition: service_healthy }
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      # Only Caddy can reach this container, so its X-Forwarded-For is trusted.
+      ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
+      ConnectionStrings__Database: Host=db;Port=5432;Database=rainharvest;Username=rainharvest;Password=${POSTGRES_PASSWORD:?set it in .env};Gss Encryption Mode=Disable
+      Database__MigrateOnStartup: "true"
+      Mqtt__Host: mosquitto
+      Mqtt__Username: api
+      Mqtt__Password: ${MQTT_API_PASSWORD:?set it in .env}
+      Jwt__SigningKey: ${JWT_SIGNING_KEY:?set it in .env}
+      # Used only while no admin exists; changing it later does not reset the password.
+      Seed__AdminUsername: ${ADMIN_USERNAME:?set it in .env}
+      Seed__AdminPassword: ${ADMIN_PASSWORD:?set it in .env}
+      OpenApi__Enabled: ${OPENAPI_ENABLED:-false}
+
+  db:
+    <<: *service
+    # Keep the version in sync with docker-compose.yml.
+    image: timescale/timescaledb:2.32.1-pg17
+    environment:
+      POSTGRES_DB: rainharvest
+      POSTGRES_USER: rainharvest
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rainharvest -d rainharvest"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  mosquitto:
+    <<: *service
+    image: eclipse-mosquitto:2.0.23
+    entrypoint: ["/bin/sh", "/mosquitto/init.sh"]
+    environment:
+      MQTT_API_PASSWORD: ${MQTT_API_PASSWORD:?set it in .env}
+      MQTT_DEVICE_PASSWORD: ${MQTT_DEVICE_PASSWORD:?set it in .env}
+    ports:
+      - "8883:8883"
+    volumes:
+      - ./docker/mosquitto/mosquitto.prod.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./docker/mosquitto/init.prod.sh:/mosquitto/init.sh:ro
+      - ./docker/mosquitto/certs/server.crt:/mosquitto/certs/server.crt:ro
+      - ./docker/mosquitto/certs/server.key:/mosquitto/certs/server.key:ro
+      - mosquitto-data:/mosquitto/data
+    healthcheck:
+      test: ["CMD-SHELL", "mosquitto_sub -h localhost -u api -P $${MQTT_API_PASSWORD} -t '$$SYS/broker/version' -C 1 -W 3"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  db-data:
+  mosquitto-data:
+  caddy-data:
+  caddy-config:

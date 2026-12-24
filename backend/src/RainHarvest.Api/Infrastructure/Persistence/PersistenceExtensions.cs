@@ -24,7 +24,7 @@ public static class PersistenceExtensions
 
     /// <summary>
     /// Applies pending migrations when <c>Database:MigrateOnStartup</c> is true
-    /// (Development only). Other environments run <c>dotnet ef database update</c>.
+    /// (Development and docker-compose.prod.yml, which runs a single API instance).
     /// </summary>
     public static async Task ApplyMigrationsIfEnabledAsync(this WebApplication app)
     {
